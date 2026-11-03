@@ -13,5 +13,17 @@
     "build-properties.py report as warnings instead of failing the build.",
     "This file is expected to differ between branches: keep a shard excluded here until",
     "it ships on that branch's release, then delete its entry so the next scrape picks it up."
-  ]
+  ],
+  "C48": {
+    "_name": "Chocobun",
+    "_note": "ID-Fusion steps by 1 to the next same-category target: Chocobun gives Firefox (C52); the wiki lists no ID result."
+  },
+  "R27": {
+    "_name": "Revenant",
+    "_note": "ID-Fusion steps by 1 to the next same-category target: Revenant gives Folf (R28); the wiki still lists Skeletor."
+  },
+  "R28": {
+    "_name": "Folf",
+    "_note": "ID-Fusion steps by 1 to the next same-category target: Folf gives Skeletor (R30); the wiki lists no ID result."
+  }
 }

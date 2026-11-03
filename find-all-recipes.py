@@ -57,9 +57,10 @@ def find_id_fusion_results(input1, input2):
         chosen = max((input1, input2), key=id_rank_key)
         result = get_id_result(chosen)
         return [result] if result else []
-    results = [result for result in (get_id_result(input1), get_id_result(input2)) if result]
-    results.sort(key=fusion_sort_key)
-    return results
+    # Different categories: the lower-ranked input's result comes first (verified in game:
+    # Kiwi + Zealot Bruiser and Mochibear + Rana both keep Woodlouse over Minos Hunter)
+    ordered_inputs = sorted((input1, input2), key=id_rank_key)
+    return [result for result in (get_id_result(input_) for input_ in ordered_inputs) if result]
 
 
 def get_rarity_membership(input_, group):
