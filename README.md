@@ -17,6 +17,17 @@ Fusion rules and per-shard data come from the admin-published [Attribute Fusion]
 `scrape-wiki.py --from-file <path>` parses a saved copy of the raw wikitext instead of
 fetching, which keeps runs reproducible while debugging.
 
+## Branches and releases
+- **Make changes on `dev`.** Every push to `dev` rebuilds the data and, if it differs from what
+  is already published, creates an *alpha* release that lands on SkyShards `dev`.
+- **Ship by promoting `dev` to `master`**: run the **Promote dev to master** workflow (Actions
+  tab), or `git fetch origin && git push origin origin/dev:master`. `master` then publishes a
+  *release* that lands on SkyShards `master` (the live site), and from there SkyShards `dev`.
+- A fix pushed straight to `master` still works: it is released, then merged into `dev`.
+- Committing the regenerated `dist/` and `shard-hashes.json` yourself is fine: a release is made
+  whenever the built data differs from the last published release, not from the last commit.
+  To publish again without a change, run **Generate and Release Fusion Data** by hand.
+
 ## Derived vs. scraped
 `fusion-properties.json` stores the per-shard facts the fusion rules need — `synthesized`,
 `chameleon` and `recipe_type` — alongside the recipe inputs. The fusion *results* are not

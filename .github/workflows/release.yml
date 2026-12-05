@@ -1,5 +1,6 @@
 name: Generate and Release Fusion Data
 
+# dev publishes an alpha (lands on SkyShards dev), master a release (lands on SkyShards master).
 on:
   push:
     branches:
@@ -8,6 +9,15 @@ on:
     paths-ignore:
       - 'shard-hashes.json'
       - 'dist/**'
+  # Re-run by hand, e.g. to publish data that was committed without a release.
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
 
 jobs:
   build-and-release:
@@ -49,14 +59,32 @@ jobs:
       - name: Run format-fusions.py
         run: python format-fusions.py
 
-      - name: Check for changed shards
+      # Whether to publish is decided against what was last *published*, not against the
+      # committed shard-hashes.json: data regenerated and committed by hand, or arriving on
+      # master by fast-forwarding to dev, would otherwise never be released.
+      - name: Compare with the last published data
         id: shards_changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -s changed-shards.txt ]; then
-            echo "changed=true" >> $GITHUB_OUTPUT
-          else
-            echo "changed=false" >> $GITHUB_OUTPUT
-          fi
+          latest_release=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          latest_alpha=$(gh release list --exclude-drafts --limit 100 --json tagName,isPrerelease --jq 'map(select(.isPrerelease)) | .[0].tagName // empty')
+          # A release only counts releases. An alpha is skipped when dev's data is already out
+          # either way: as the last alpha, or as the last release (which reaches SkyShards dev too).
+          if [ "$PRERELEASE" = "true" ]; then candidates="$latest_alpha $latest_release"; else candidates="$latest_release"; fi
+
+          changed=true
+          for tag in $candidates; do
+            rm -rf previous && mkdir previous
+            gh release download "$tag" --dir previous --pattern fusion-data.json --pattern fusion-properties.json
+            if cmp -s previous/fusion-data.json dist/fusion-data.json && cmp -s previous/fusion-properties.json dist/fusion-properties.json; then
+              echo "Same data as $tag: nothing to publish."
+              changed=false
+              break
+            fi
+          done
+          echo "changed=$changed" >> $GITHUB_OUTPUT
+          echo "previous=$latest_release" >> $GITHUB_OUTPUT
 
       - name: Push changed hashes
         run: |
@@ -66,6 +94,21 @@ jobs:
           sed '1iUpdate shard hashes\n' changed-shards.txt | git commit -F - || echo "No changes to commit"
           git push origin HEAD:${{ github.ref_name }}
 
+      - name: Write release notes
+        if: steps.shards_changed.outputs.changed == 'true'
+        run: |
+          {
+            echo "Automated $CHANNEL of fusion data and recipes from \`${{ github.ref_name }}\` (${GITHUB_SHA::7})."
+            echo
+            echo "Previous release: ${{ steps.shards_changed.outputs.previous || 'none' }}"
+            if [ -s changed-shards.txt ]; then
+              echo
+              echo '```'
+              cat changed-shards.txt
+              echo '```'
+            fi
+          } > release-notes.md
+
       - name: Create Release
         if: steps.shards_changed.outputs.changed == 'true'
         id: create_release
@@ -73,7 +116,7 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           name: Automated ${{ env.CHANNEL }} ${{ env.TAG }}
-          body: 'Automated ${{ env.CHANNEL }} of fusion data and recipes from `${{ github.ref_name }}`.'
+          body_path: release-notes.md
           draft: false
           prerelease: ${{ env.PRERELEASE }}
           files: |
@@ -93,3 +136,45 @@ jobs:
               "target_branch": "${{ env.TARGET_BRANCH }}",
               "release_tag": "${{ env.TAG }}"
             }
+
+  # A change made straight on master (a hotfix) must reach dev too, so dev never falls behind
+  # and master can always fast-forward to dev ("Promote dev to master").
+  sync-dev:
+    needs: build-and-release
+    if: github.ref_name == 'master'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sync-dev
+      cancel-in-progress: false
+    steps:
+      # The PAT makes the push to dev run this workflow there (an alpha, if dev's data changed).
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+          token: ${{ secrets.PAT }}
+
+      - name: Bring dev up to date with master
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git fetch origin master
+          if git merge-base --is-ancestor origin/master HEAD; then
+            echo "dev already contains master."
+            exit 0
+          fi
+          if ! git merge --no-edit -m "Merge master into dev" origin/master; then
+            # Generated files are rebuilt by dev's own run after the push; anything else needs a person.
+            conflicted=$(git diff --name-only --diff-filter=U)
+            echo "Conflicts:"
+            echo "$conflicted"
+            if [ -z "$conflicted" ] || echo "$conflicted" | grep -qvE '^(dist/.*|shard-hashes\.json)$'; then
+              git merge --abort
+              echo "::error::master conflicts with dev outside the generated files. Merge master into dev by hand."
+              exit 1
+            fi
+            echo "$conflicted" | xargs git checkout --ours --
+            echo "$conflicted" | xargs git add --
+            git commit --no-edit
+          fi
+          git push origin HEAD:dev

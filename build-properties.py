@@ -37,8 +37,8 @@ CHAMELEON_INPUT_AMOUNT = 1
 REDUCED_INPUT_AMOUNT = 2
 DEFAULT_INPUT_AMOUNT = 5
 
-# ID-Fusion checks the ID in steps of 3
-ID_FUSION_STEP = 3
+# ID-Fusion walks up the IDs one at a time to the next same-category generic target
+ID_FUSION_STEP = 1
 # Chameleon Fusion returns the next 3 IDs
 CHAMELEON_SLOTS = 3
 
