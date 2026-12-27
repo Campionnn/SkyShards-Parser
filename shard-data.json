@@ -2568,6 +2568,14 @@
       "fuse_amount": 5,
       "internal_id": "SHARD_RAINBUG"
     },
+    "L51": {
+      "name": "Packmaster",
+      "family": "Unknown Family",
+      "type": "Combat",
+      "rarity": "legendary",
+      "fuse_amount": 5,
+      "internal_id": "SHARD_PACKMASTER"
+    },
     "L52": {
       "name": "Flora",
       "family": "Unknown Family",

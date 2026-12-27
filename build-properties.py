@@ -75,13 +75,46 @@ changed_shards = []
 
 # Fields that don't exist on the scraped shard until later derivation, but can be overridden
 DERIVED_OVERRIDE_FIELDS = frozenset({"fuse_amount"})
+# Fields an '_add' override must give for a shard the wiki doesn't list yet
+ADDED_SHARD_FIELDS = ("name", "rarity", "category", "family", "input1", "input2",
+                      "synthesized", "chameleon", "recipe_type", "internal_id")
 
-# Apply corrections on top of the scraped wiki data
-overridden_ids = []
+# Shards that are in the game but not on the wiki page yet. Added before the patches so an
+# '_add' entry is complete on its own, and so the wiki wins as soon as it lists the shard.
+added_ids = []
+for shard_id, patch in overrides.items():
+    if shard_id.startswith("_") or not patch.get("_add"):
+        continue
+    if shard_id in output:
+        print(f"Note: the wiki now lists {output[shard_id]['name']}({shard_id}); "
+              f"its '_add' override can be deleted")
+        continue
+    missing_fields = [field for field in ADDED_SHARD_FIELDS if field not in patch]
+    if missing_fields:
+        raise ValueError(f"'_add' override {shard_id} is missing: {', '.join(missing_fields)}")
+    added = {field: patch[field] for field in ADDED_SHARD_FIELDS if field != "internal_id"}
+    added.update({
+        f"{WIKI_PREFIX}internal_id": patch["internal_id"],
+        f"{WIKI_PREFIX}id_result": None,
+        f"{WIKI_PREFIX}id_origin": [],
+        f"{WIKI_PREFIX}chameleon_result": [],
+        f"{WIKI_PREFIX}chameleon_origin": [],
+    })
+    output[shard_id] = added
+    added_ids.append(shard_id)
+    print(f"Added {added['name']}({shard_id}), which the wiki doesn't list yet")
+output = dict(sorted(output.items(), key=cmp_to_key(lambda a, b: cmp_id(a[0], b[0]))))
+
+# Apply corrections on top of the scraped wiki data. An added shard counts as an override:
+# it can move nearby ID-Fusion/Chameleon results away from what the wiki reports.
+overridden_ids = list(added_ids)
 excluded_ids = []
 fuse_amount_overrides: dict[str, int] = {}
 for shard_id, patch in overrides.items():
     if shard_id.startswith("_"):
+        continue
+    if patch.get("_add"):
+        # A wiki-listed shard keeps its scraped data; an added one is already complete.
         continue
     if shard_id not in output:
         raise ValueError(f"override for unknown shard id: {shard_id}")

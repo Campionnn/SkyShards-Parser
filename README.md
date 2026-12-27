@@ -46,5 +46,9 @@ Entries are partial patches keyed by shard id; keys starting with `_` are ignore
 { "R43": { "_name": "Ladybug", "input1": "Earthworm Shard" } }
 ```
 
+A shard that is in the game but not on the wiki page yet can be added whole with `"_add": true`
+(every scraped field plus `internal_id`, see the file's comment). Once the wiki lists it, the
+scraped data wins and the build prints a note to delete the entry.
+
 While any override is present the wiki drift assertions report as warnings rather than
 failing the build, since an override is expected to move results away from the wiki.

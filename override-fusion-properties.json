@@ -12,8 +12,27 @@
     "While any override is present, including an _exclude, the wiki drift assertions in",
     "build-properties.py report as warnings instead of failing the build.",
     "This file is expected to differ between branches: keep a shard excluded here until",
-    "it ships on that branch's release, then delete its entry so the next scrape picks it up."
+    "it ships on that branch's release, then delete its entry so the next scrape picks it up.",
+    "Set '_add': true to add a shard the wiki doesn't list yet. It must give every scraped field",
+    "(name, rarity, category, family, input1, input2, synthesized, chameleon, recipe_type) plus",
+    "'internal_id' without the SHARD_ prefix. Once the wiki lists the shard the scraped data wins",
+    "and the build prints a note: delete the '_add' entry then."
   ],
+  "L51": {
+    "_name": "Packmaster",
+    "_add": true,
+    "_note": "Added in 0.28 (Dec 8, 2026) with Sven Packmaster Tier 5; drops from the T5 boss only. Not on the AttributeFusion page yet; data from the wiki's Packmaster Shard page.",
+    "name": "Packmaster",
+    "rarity": "Legendary",
+    "category": "Combat",
+    "family": [],
+    "input1": "",
+    "input2": "",
+    "synthesized": false,
+    "chameleon": false,
+    "recipe_type": null,
+    "internal_id": "PACKMASTER"
+  },
   "C48": {
     "_name": "Chocobun",
     "_note": "ID-Fusion steps by 1 to the next same-category target: Chocobun gives Firefox (C52); the wiki lists no ID result."
